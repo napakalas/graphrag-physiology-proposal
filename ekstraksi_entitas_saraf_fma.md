@@ -85,6 +85,9 @@ Himpunan kelas target $\mathcal{C}$ **tidak dibuat sendiri**, melainkan diturunk
 2. Jika leluhurnya memuat lebih dari satu jangkar (pewarisan ganda), dipakai urutan prioritas `GANGLION` > `PLEXUS` > `NERVE` > `ANAT_TARGET`.
 3. `NERVE` membutuhkan dua jangkar karena keunikan pemodelan FMA: saraf yang bernama (misalnya *Vagus nerve*, *Greater splanchnic nerve*) berada di bawah *Neural tree organ*, sedangkan cabang saraf berada di bawah *Nerve*. Jangkar yang lebih umum, *Segment of neural tree organ*, **tidak** dipakai karena juga mencakup *Ganglion*.
 4. Untuk korpus ini, `ANAT_TARGET` dibatasi pada struktur yang dipersarafi sistem saraf otonom (organ, bagian organ, jaringan, otot polos/jantung, kelenjar), sesuai *annotation guidelines*.
+5. Saraf, ganglion, dan pleksus **non-otonom** yang muncul di korpus (misalnya *phrenic nerve*) tetap dilabeli menurut tipe strukturalnya (`NERVE`, `GANGLION`, `PLEXUS`), tidak dibuang dan tidak dijadikan `O`. Label diturunkan dari tipe struktural FMA, bukan dari status otonom, sehingga cek konsistensi label NER dengan label turunan FMA tetap berlaku dan model tidak perlu menebak status otonom dari konteks kalimat.
+6. Istilah umum yang tidak menyebut nama struktur tertentu (misalnya *"the nerve"*, *"these ganglia"*) dilabeli `O`, walaupun merujuk ke entitas yang sudah disebut sebelumnya, karena tidak dapat dinormalisasi langsung ke satu ID FMA.
+7. Label mengikuti tipe FMA, bukan kata pada namanya. *Pterygoid plexus* (pleksus vena) dan *choroid plexus* bukan turunan *Nerve plexus*, sehingga tidak dilabeli `PLEXUS`.
 
 **Mengapa tidak memakai label `EFFECTOR`?** FMA hanya memodelkan **struktur**, bukan **fungsi**. Status "efektor" adalah peran fungsional, yaitu struktur yang menjadi target relasi persarafan (*nerve supply*), sehingga tidak dapat diturunkan dari *is_a*. Peran tersebut diambil dari relasi FMA saat graf dibangun, bukan dari label NER. Dengan alasan yang sama, kategori fungsional seperti aksi fisiologis atau neurotransmiter tidak termasuk cakupan NER berbasis FMA ini.
 
@@ -112,7 +115,7 @@ Setelah span teks entitas $E = x_{i \dots j}$ berhasil diekstrak, dilakukan peme
 
 $$\hat{e}_{\text{FMA}} = \arg\max_{f \in \mathcal{F}_{\text{ANS}}} \left[ \beta \cdot \text{JaroWinkler}(E, \text{Label}(f)) + (1 - \beta) \cdot \cos(\mathbf{v}_E, \mathbf{v}_f) \right]$$
 
-Di mana $\mathcal{F}_{\text{ANS}}$ adalah himpunan konsep anatomi sistem saraf otonom dalam basis data FMA.
+Di mana $\mathcal{F}_{\text{ANS}}$ adalah himpunan konsep anatomi sistem saraf otonom dalam basis data FMA, ditambah konsep saraf, ganglion, dan pleksus non-otonom yang muncul di korpus (lihat aturan pelabelan 5 di Bagian 3.1).
 
 ---
 
@@ -305,9 +308,13 @@ if __name__ == "__main__":
 ## 5. Desain Eksperimen & Metrik Evaluasi
 
 ### 5.1 Korpus Data Anotasi
-Untuk tugas akhir S1, data anotasi dapat dikurasi dari buku teks kedokteran terbuka (*Guyton & Hall Physiology*, *Gray's Anatomy Chapter on Autonomic Nervous System*) dan abstrak PubMed bertema *autonomic neuropathy*.
+Untuk tugas akhir S1, data anotasi dikurasi dari bab-bab **StatPearls** di NCBI Bookshelf yang membahas sistem saraf otonom (misalnya *Anatomy, Autonomic Nervous System*; *Neuroanatomy, Cranial Nerve 10 (Vagus Nerve)*; *Neuroanatomy, Stellate Ganglion*) dan abstrak PubMed bertema sistem saraf otonom. Buku ajar seperti *Guyton & Hall* atau *Gray's Anatomy* tidak dipakai sebagai korpus karena bukan sumber terbuka.
 - Total kalimat anotasi: 600–800 kalimat.
+- Porsi abstrak PubMed: sekitar 150–200 kalimat, ikut masuk data latih. Kata kunci pencarian memakai nama struktur (misalnya *celiac plexus*, *hypogastric plexus*, *cardiac plexus*, *myenteric plexus*), terutama untuk menambah entitas `PLEXUS` yang jarang muncul di StatPearls.
+- Kalimat tanpa entitas: sekitar 10–20% korpus, diambil dari paragraf yang sama. Teks nyata banyak memuat kalimat tanpa entitas, sehingga model perlu contoh seperti ini agar tidak cenderung menandai entitas di setiap kalimat (*false positive*).
 - Pembagian data: 70% Train, 15% Validation, 15% Test.
+- Sumber setiap kalimat (ID bab NBK atau PMID) dicatat.
+- **Lisensi:** StatPearls berlisensi CC BY-NC-ND 4.0. Pemakaian untuk penelitian skripsi tidak bermasalah, tetapi publikasi ulang teks kalimat beranotasi dapat dibatasi oleh klausul *NoDerivatives*. Jika dataset akan dirilis, periksa dulu ketentuan lisensinya, atau rilis hanya anotasi (ID sumber, offset karakter, label) tanpa teks kalimat.
 
 ### 5.2 Metrik Pengukuran (Per-Class & Overall)
 
@@ -355,6 +362,7 @@ Untuk tugas akhir S1, data anotasi dapat dikurasi dari buku teks kedokteran terb
 | FMA (BioPortal) | https://bioportal.bioontology.org/ontologies/FMA | Telusuri konsep, relasi, dan unduhan FMA |
 | FMA (EBI OLS) | https://www.ebi.ac.uk/ols4/ontologies/fma | Cek ID, label resmi, dan hierarki *is_a* |
 | FMA (OWL, OBO) | http://purl.obolibrary.org/obo/fma.owl | Berkas OWL untuk ekstraksi kamus/edge |
+| StatPearls (NCBI Bookshelf) | https://www.ncbi.nlm.nih.gov/books/NBK430685/ | Sumber utama teks korpus anotasi (CC BY-NC-ND 4.0) |
 | PubMed | https://pubmed.ncbi.nlm.nih.gov/ | Sumber abstrak untuk korpus anotasi |
 
 Pola IRI FMA berbeda antar distribusi: OLS/BioPortal memakai `http://purl.org/sig/ont/fma/fma5731`, sedangkan versi OBO memakai `http://purl.obolibrary.org/obo/FMA_5731`. Sesuaikan saat mem-parsing berkas OWL.
@@ -410,7 +418,8 @@ Dokumen proposal skripsi berfokus pada pematangan masalah, landasan teori, dan m
 - **Batasan Masalah**:
   - Ruang lingkup entitas difokuskan pada 4 kelas yang diturunkan dari kelas jangkar FMA: `NERVE`, `GANGLION`, `PLEXUS`, dan `ANAT_TARGET`.
   - Entitas fungsional (neurotransmiter, aksi fisiologis) tidak termasuk cakupan.
-  - Korpus teks bersumber dari teks ajar fisiologi terbuka (*open-source neuroanatomy chapters*) dan abstrak PubMed.
+  - Korpus teks bersumber dari bab-bab StatPearls (NCBI Bookshelf, lisensi CC BY-NC-ND 4.0) tentang sistem saraf otonom dan abstrak PubMed, seluruhnya berbahasa Inggris.
+  - Saraf, ganglion, dan pleksus non-otonom yang muncul di korpus tetap dilabeli menurut tipe strukturalnya di FMA.
 - **Tujuan Penelitian**: Menghasilkan model ekstraktor entitas sistem saraf otonom dengan label berbasis FMA, membandingkannya secara empiris dengan baseline, dan membangun pipeline normalisasi FMA otomatis. Target kinerja (misalnya F1 *strict*) ditetapkan bersama pembimbing berdasarkan hasil penelitian NER biomedis terdahulu.
 
 ### Bab 2: Tinjauan Pustaka
